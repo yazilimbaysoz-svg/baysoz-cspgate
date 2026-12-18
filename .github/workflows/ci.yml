@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+
+      - name: Install
+        run: |
+          uv venv
+          uv pip install -e .
+          uv pip install pytest ruff
+
+      - name: Tests
+        run: uv run pytest -q
+
+      - name: Ruff
+        run: uv run ruff check --select E,F,W,S,B .
+
+      - name: Semgrep
+        run: uvx semgrep --config p/default --error .
+
+      - name: CLI smoke
+        run: |
+          uv run baysoz-cspgate --version
+          uv run baysoz-cspgate rules
+          uv run baysoz-cspgate scan --policy "default-src 'self'" --format json || true
